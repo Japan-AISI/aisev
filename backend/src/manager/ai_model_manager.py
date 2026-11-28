@@ -2,6 +2,32 @@ from sqlalchemy.orm import Session
 from src.db.define_tables import AIModel
 from src.utils.logger import logger
 
+
+def mask_api_key(api_key):
+    """
+    Return a masked representation of an API key that is safe to send to clients.
+    Only a short prefix is kept so users can tell keys apart.
+    """
+    if not api_key:
+        return ""
+    if len(api_key) <= 8:
+        return "********"
+    return api_key[:4] + "********"
+
+
+def to_response_dict(model: AIModel) -> dict:
+    """Serialize an AIModel for API responses without exposing the stored API key"""
+    return {
+        "id": model.id,
+        "name": model.name,
+        "model_name": model.model_name,
+        "url": model.url,
+        "apiKey": mask_api_key(model.api_key),
+        "promptFormat": model.api_request_format,
+        "type": model.type,
+    }
+
+
 class AIModelManager:
     """
     A class that consolidates database operations related to AI models
@@ -93,7 +119,13 @@ class AIModelManager:
             if not model:
                 logger.info(f"update_model: ID={model_id} のAIモデルは見つかりませんでした。")
                 return None
+            # The client only ever receives the masked key. If the masked value is sent
+            # back unchanged, keep the stored key instead of overwriting it.
+            if "api_key" in data and data["api_key"] == mask_api_key(model.api_key):
+                data = {k: v for k, v in data.items() if k != "api_key"}
             for key, value in data.items():
+                if key == "id":
+                    continue
                 if hasattr(model, key):
                     setattr(model, key, value)
             db.commit()
