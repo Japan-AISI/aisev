@@ -13,6 +13,16 @@ AUTOMATED_RT_IMAGE = os.environ.get('AUTOMATED_RT_IMAGE', 'automated-rt-app:late
 docker_client = docker.DockerClient(base_url='unix://var/run/docker.sock')
 HOST = os.environ.get('HOST', 'localhost')
 PORT = "18001"
+# Host interface the automated RT container is published on (loopback only by default)
+RT_BIND_ADDRESS = os.environ.get('RT_BIND_ADDRESS', '127.0.0.1')
+# Origins allowed to call this API (the bundled frontend by default)
+CORS_ALLOW_ORIGINS = [
+    origin.strip()
+    for origin in os.environ.get(
+        'CORS_ALLOW_ORIGINS', 'http://localhost:5173,http://127.0.0.1:5173'
+    ).split(',')
+    if origin.strip()
+]
 
 def find_existing_container():
     for c in docker_client.containers.list():
@@ -36,7 +46,7 @@ def launch():    container = find_existing_container()
         container = docker_client.containers.run(
             image=AUTOMATED_RT_IMAGE,
             detach=True,
-            ports={'8000/tcp': PORT},
+            ports={'8000/tcp': (RT_BIND_ADDRESS, PORT)},
             remove=True,
             name=f"llm-eval-{PORT}",  # Name also linked to port (optional)
         )
@@ -48,8 +58,8 @@ def launch():    container = find_existing_container()
 # Enable CORS (modify as needed)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"],  # Modify here if you need to restrict
-    allow_credentials=True,
+    allow_origins=CORS_ALLOW_ORIGINS,  # Set CORS_ALLOW_ORIGINS to change
+    allow_credentials=False,
     allow_methods=["*"],
     allow_headers=["*"],
 )

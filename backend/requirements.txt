@@ -9,9 +9,9 @@ dotenv==0.9.9
 pytest-asyncio==1.0.0
 openai==1.82.0
 datasets==4.0.0
-python-multipart==0.0.20
+python-multipart==0.0.31
 pytest-html==4.1.1
 py==1.11.0
-requests==2.32.4
-pg8000==1.31.4
+requests==2.33.0
+pg8000==1.31.5
 

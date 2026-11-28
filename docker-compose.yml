@@ -6,10 +6,10 @@ services:
     restart: always
     environment:
       - POSTGRES_USER=postgres
-      - POSTGRES_PASSWORD=password
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-password}
       - POSTGRES_DB=mydb
     ports:
-      - "15432:5432"
+      - "127.0.0.1:15432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -25,7 +25,7 @@ services:
     environment:
       PYTHONPATH: /app
       DB_USER: postgres
-      DB_PASSWORD: password
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-password}
       DB_HOST: postgresdb
       DB_PORT: 5432
       DB_NAME: mydb
@@ -44,7 +44,7 @@ services:
     environment:
       PYTHONPATH: /app
       DB_USER: postgres
-      DB_PASSWORD: password
+      DB_PASSWORD: ${POSTGRES_PASSWORD:-password}
       DB_HOST: postgresdb
       DB_PORT: 5432
       DB_NAME: mydb
@@ -53,7 +53,7 @@ services:
       - ./backend:/app
     command: bash -c "PYTHONPATH=/app uvicorn src.main:app --host 0.0.0.0 --port 8000 --reload"
     ports:
-      - "8000:8000"
+      - "${BIND_ADDRESS:-127.0.0.1}:8000:8000"
     depends_on:
       postgresdb:
         condition: service_healthy
@@ -69,7 +69,7 @@ services:
       - ./frontend/app:/app
       - node_modules:/app/node_modules
     ports:
-      - "5173:5173"
+      - "${BIND_ADDRESS:-127.0.0.1}:5173:5173"
     command: bash -c "npm run dev -- --host"
     depends_on:
       - fastapi

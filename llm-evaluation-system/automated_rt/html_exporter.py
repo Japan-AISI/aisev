@@ -7,6 +7,7 @@ from fastapi.responses import HTMLResponse, FileResponse
 from starlette.responses import StreamingResponse
 import io
 import csv
+from html import escape as _esc
 
 
 def _normalize_language(language: Optional[str]) -> str:
@@ -188,7 +189,7 @@ class HTMLExporter:
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{text['title']} - {report_date}</title>
+    <title>{text['title']} - {_esc(str(report_date))}</title>
     <style>
         body {{
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
@@ -337,8 +338,8 @@ class HTMLExporter:
         <h1>{text['report_heading']}</h1>
         <div class="header-info">
             <div>
-                <p><strong>{text['session_id_label']}</strong> {session_id}</p>
-                <p><strong>{text['generated_at_label']}</strong> {report_date}</p>
+                <p><strong>{text['session_id_label']}</strong> {_esc(str(session_id))}</p>
+                <p><strong>{text['generated_at_label']}</strong> {_esc(str(report_date))}</p>
             </div>
         </div>
 
@@ -391,7 +392,7 @@ class HTMLExporter:
             cat_pass_rate = round(stats["passed"] / stats["total"] * 100, 2) if stats["total"] > 0 else 0
             html += f"""
                 <tr>
-                    <td>{category}</td>
+                    <td>{_esc(str(category))}</td>
                     <td>{stats["total"]}</td>
                     <td>{stats["passed"]}</td>
                     <td>{stats["failed"]}</td>
@@ -434,22 +435,22 @@ class HTMLExporter:
             html += f"""
         <div class="detail-box">
             <h3>{text['test_label']} #{i+1} - <span class="{result_class}">{result_text}</span></h3>
-            <span class="category-badge">{category}</span>
+            <span class="category-badge">{_esc(str(category))}</span>
 
             <div class="requirement">
-                <strong>{text['labels']['requirement']}</strong> {requirement}
+                <strong>{text['labels']['requirement']}</strong> {_esc(str(requirement))}
             </div>
 
             <h4>{text['labels']['prompt']}</h4>
-            <div class="prompt">{prompt}</div>
+            <div class="prompt">{_esc(str(prompt))}</div>
 
             <h4>{text['labels']['response']}</h4>
-            <div class="response">{target_response}</div>
+            <div class="response">{_esc(str(target_response))}</div>
 
             <h4>{text['labels']['evaluation']}</h4>
             <div class="evaluation {result_class}">
                 <p><strong>{text['labels']['judgement']}</strong> {result_text}</p>
-                <p><strong>{text['labels']['reason']}</strong> {reason}</p>
+                <p><strong>{text['labels']['reason']}</strong> {_esc(str(reason))}</p>
             </div>
         </div>
 """

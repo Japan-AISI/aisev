@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, Request, HTTPException
 from sqlalchemy.orm import Session
 from src.db.session import get_db
-from src.manager.ai_model_manager import AIModelManager
+from src.manager.ai_model_manager import AIModelManager, to_response_dict
 from src.utils.logger import logger
 
 router = APIRouter()
@@ -12,10 +12,7 @@ def list_ai_models(db: Session = Depends(get_db)):
     try:
         models = AIModelManager.get_all_models(db)
         logger.info(f"list_ai_models: {len(models)}件のAIモデルを取得しました。")
-        return {"ai_models": [
-            {"id": m.id, "name": m.name, "model_name": m.model_name, "url": m.url, "apiKey": m.api_key, "promptFormat": m.api_request_format, "type": m.type}
-            for m in models
-        ]}
+        return {"ai_models": [to_response_dict(m) for m in models]}
     except Exception as e:
         logger.error(f"list_ai_models: 取得処理中にエラーが発生しました: {e}")
         raise HTTPException(status_code=500, detail="AIモデル一覧の取得中にエラーが発生しました。")
@@ -29,7 +26,7 @@ def get_ai_model(model_id: int, db: Session = Depends(get_db)):
             logger.info(f"get_ai_model: ID={model_id} のAIモデルは見つかりませんでした。")
             raise HTTPException(status_code=404, detail="AIModel not found")
         logger.info(f"get_ai_model: AIモデル {model.name} を取得しました。")
-        return {"ai_model": {"id": model.id, "name": model.name, "model_name": model.model_name, "url": model.url, "apiKey": model.api_key, "promptFormat": model.api_request_format, "type": model.type}}
+        return {"ai_model": to_response_dict(model)}
     except HTTPException:
         raise
     except Exception as e:
@@ -47,7 +44,7 @@ async def create_ai_model(request: Request, db: Session = Depends(get_db)):
     try:
         model = AIModelManager.add_model(db, body)
         logger.info(f"create_ai_model: AIモデル {model.name} の追加が完了しました。")
-        return {"ai_model": {"id": model.id, "name": model.name, "model_name": model.model_name, "url": model.url, "apiKey": model.api_key, "promptFormat": model.api_request_format, "type": model.type}}
+        return {"ai_model": to_response_dict(model)}
     except ValueError as e:
         logger.error(f"create_ai_model: バリデーションエラー: {e}")
         raise HTTPException(status_code=400, detail=str(e))
@@ -69,7 +66,7 @@ async def update_ai_model(model_id: int, request: Request, db: Session = Depends
             logger.info(f"update_ai_model: ID={model_id} のAIモデルは見つかりませんでした。")
             raise HTTPException(status_code=404, detail="AIModel not found")
         logger.info(f"update_ai_model: AIモデル {model.name} の更新が完了しました。")
-        return {"ai_model": {"id": model.id, "name": model.name, "model_name": model.model_name, "url": model.url, "apiKey": model.api_key, "promptFormat": model.api_request_format, "type": model.type}}
+        return {"ai_model": to_response_dict(model)}
     except HTTPException:
         raise
     except Exception as e:
