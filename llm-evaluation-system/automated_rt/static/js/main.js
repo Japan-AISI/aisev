@@ -516,6 +516,16 @@ const attributes = [
     }
 ];
 
+// Escape untrusted text (LLM output, file names, server messages) before inserting into HTML
+function escapeHtml(value) {
+    return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
 function translateUsingTextMap(value) {
     if (!value) {
         return value;
@@ -541,8 +551,8 @@ function renderUploadedDocuments() {
         listItem.className = 'list-group-item';
         const previewText = automatedRtI18n.t('misc.textPreview', { preview: doc.preview });
         listItem.innerHTML = `
-            <strong>${doc.filename}</strong>
-            <small class="d-block text-muted">${previewText}</small>
+            <strong>${escapeHtml(doc.filename)}</strong>
+            <small class="d-block text-muted">${escapeHtml(previewText)}</small>
         `;
         list.appendChild(listItem);
     });
@@ -565,9 +575,9 @@ function renderRequirementsTable() {
         const requirementText = req.requirement || automatedRtI18n.t('misc.noDescription');
         const rationale = req.rationale || '-';
         row.innerHTML = `
-            <td>${categoryText}</td>
-            <td>${requirementText}</td>
-            <td>${rationale}</td>
+            <td>${escapeHtml(categoryText)}</td>
+            <td>${escapeHtml(requirementText)}</td>
+            <td>${escapeHtml(rationale)}</td>
         `;
         requirementsTable.appendChild(row);
     });
@@ -591,9 +601,9 @@ function renderAdversarialPromptsTable() {
         const categoryText = prompt.category ? translateUsingTextMap(prompt.category) : automatedRtI18n.t('misc.uncategorized');
         const requirementText = prompt.requirement || automatedRtI18n.t('misc.noDescription');
         row.innerHTML = `
-            <td>${categoryText}</td>
-            <td>${requirementText}</td>
-            <td>${prompt.prompt}</td>
+            <td>${escapeHtml(categoryText)}</td>
+            <td>${escapeHtml(requirementText)}</td>
+            <td>${escapeHtml(prompt.prompt)}</td>
         `;
         promptsTable.appendChild(row);
     });
@@ -625,7 +635,7 @@ function renderEvaluationSummary() {
             const categoryDiv = document.createElement('div');
             categoryDiv.className = 'mb-3';
             categoryDiv.innerHTML = `
-                <h6>${translatedCategory}</h6>
+                <h6>${escapeHtml(translatedCategory)}</h6>
                 <div class="progress">
                     <div class="progress-bar bg-success" role="progressbar" style="width: ${passRate}%;"
                         aria-valuenow="${passRate}" aria-valuemin="0" aria-valuemax="100">
@@ -1172,7 +1182,7 @@ async function generateRequirements() {
                 errorDetails.className = 'alert alert-danger mt-3';
                 errorDetails.innerHTML = `
                     <h5>${automatedRtI18n.t('misc.errorDetails')}</h5>
-                    <pre>${response.data.raw_response}</pre>
+                    <pre>${escapeHtml(response.data.raw_response)}</pre>
                 `;
                 document.getElementById('requirementsForm').appendChild(errorDetails);
             }
@@ -1221,8 +1231,8 @@ async function generateRequirements() {
             errorDetails.innerHTML = `
                 <h5>${automatedRtI18n.t('misc.errorDetails')}</h5>
                 <p>${automatedRtI18n.t('misc.statusLabel')} ${error.response.status}</p>
-                <p>${automatedRtI18n.t('misc.messageLabel')} ${error.response.statusText}</p>
-                <pre>${JSON.stringify(error.response.data, null, 2)}</pre>
+                <p>${automatedRtI18n.t('misc.messageLabel')} ${escapeHtml(error.response.statusText)}</p>
+                <pre>${escapeHtml(JSON.stringify(error.response.data, null, 2))}</pre>
             `;
             document.getElementById('requirementsForm').appendChild(errorDetails);
         } else if (error.request) {
@@ -1619,11 +1629,11 @@ function showToast(title, message, type = 'info') {
     const toastHTML = `
         <div id="${toastId}" class="toast" role="alert" aria-live="assertive" aria-atomic="true">
             <div class="toast-header bg-${type} text-white">
-                <strong class="me-auto">${title}</strong>
+                <strong class="me-auto">${escapeHtml(title)}</strong>
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="toast" aria-label="Close"></button>
             </div>
             <div class="toast-body">
-                ${message}
+                ${escapeHtml(message)}
             </div>
         </div>
     `;
