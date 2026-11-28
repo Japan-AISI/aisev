@@ -8,10 +8,11 @@ services:
     environment:
       - AUTOMATED_RT_IMAGE=automated-rt-app:latest
       - HOST=localhost     # Specify external address for production if needed
+      - RT_BIND_ADDRESS=${BIND_ADDRESS:-127.0.0.1}   # Host interface for the RT app container
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
     ports:
-      - "5010:5010"        # REST endpoint of API server (FastAPI)
+      - "${BIND_ADDRESS:-127.0.0.1}:5010:5010"        # REST endpoint of API server (FastAPI)
 
   automated-rt-app:
     build:
