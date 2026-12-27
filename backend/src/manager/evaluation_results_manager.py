@@ -1,5 +1,7 @@
 from datetime import date, datetime
 import importlib.util
+import json
+import math
 from pathlib import Path
 from src.db.define_tables import EvaluationResult, Dataset, AIModel, Evaluation, AIModel, UseGSN
 from sqlalchemy.orm import Session
@@ -8,6 +10,44 @@ from src.gsn.register_dataset_for_gsn import RegisterDatasetForGSN
 from src.manager.quantitative_dataset_manager import QuantitativeDatasetService
 from src.manager.dataset_manager import DatasetManager
 import pandas as pd
+
+
+def _read_perspective(json_str: str) -> dict:
+    """Read a legacy Inspect log or combine the fields used by the result views."""
+    data = json.loads(json_str)
+    if "scorer_logs" not in data:
+        return data
+
+    samples = []
+    reductions = []
+    correct = []
+    completed = 0
+    for name, log in data["scorer_logs"].items():
+        # Inspect assigns IDs independently for each task. Keep sample and
+        # reduction IDs in the same namespace when joining them for GSN.
+        for sample in log.get("samples", []):
+            samples.append({**sample, "id": (name, sample["id"])})
+        for reduction in log.get("reductions", []):
+            reductions.append({"samples": [
+                {**item, "sample_id": (name, item["sample_id"])}
+                for item in reduction.get("samples", [])
+            ]})
+
+        # Each task here has one scorer and one epoch. Weight the accuracy
+        # by completed questions, not by the number of distinct scorers.
+        result = log.get("results") or {}
+        count = result.get("completed_samples", 0)
+        if count:
+            accuracy = result["scores"][0]["metrics"]["accuracy"]["value"]
+            correct.append(count * accuracy)
+            completed += count
+
+    value = math.fsum(correct) / completed if completed else 0.0
+    return {
+        "samples": samples,
+        "reductions": reductions,
+        "results": {"scores": [{"metrics": {"accuracy": {"value": value}}}]},
+    }
 
 
 class EvaluationResultsManager:
@@ -287,7 +327,7 @@ class EvaluationResultsManager:
         results = {}
         try:
             if 'scorer' in df.columns:
-                # If scorer column exists, split by scorer
+                by_perspective = {}
                 for scorer_name in df['scorer'].dropna().unique():
                     scorer_df = df[df['scorer'] == scorer_name]
                     if scorer_df.empty:
@@ -306,9 +346,17 @@ class EvaluationResultsManager:
 
                     scorer_results = new_eval_by_ten_perspective(
                         scorer_df, target_model_name=target_model_name, scorer=scorer, eval_type=eval_type)
-                    # Merge results (overwrite if same perspective exists)
                     for perspective, result in scorer_results.items():
-                        results[perspective] = result
+                        by_perspective.setdefault(perspective, {})[scorer_name] = result
+
+                for perspective, logs in by_perspective.items():
+                    # Preserve the original Inspect JSON for single-scorer results.
+                    if len(logs) == 1:
+                        results[perspective] = next(iter(logs.values()))
+                    else:
+                        results[perspective] = json.dumps({
+                            "scorer_logs": {name: json.loads(log) for name, log in logs.items()}
+                        })
             else:
                 # If no scorer column, use default scorer
                 scorer = EvaluationResultsManager.get_scorer(
@@ -413,7 +461,6 @@ class EvaluationResultsManager:
         qual_results = eval_result.qualitative_results
 
 
-        import json
         # Dictionary to group by perspective
         perspective_map = {}
         # Quantitative evaluation (quantitative_results)
@@ -422,7 +469,7 @@ class EvaluationResultsManager:
                 if not json_str:
                     continue
                 try:
-                    data = json.loads(json_str)
+                    data = _read_perspective(json_str)
                 except Exception as e:
                     logger.error(
                         f"get_result_detail: quantitative_resultsのパースに失敗: {e}")
@@ -680,10 +727,9 @@ class EvaluationResultsManager:
         
         # Process quantitative results (get GSN perspectives from quant_results for this perspective)
         if quant_results:
-            import json
             results_json_str = quant_results.get(perspective, "{}")
             try:
-                results_json = json.loads(results_json_str)
+                results_json = _read_perspective(results_json_str)
                 
                 # Extract GSN perspectives from quantitative results
                 gsn_perspectives_in_quant = set()
@@ -747,9 +793,8 @@ class EvaluationResultsManager:
         datasets_name_type_df = datasets_name_type_df.drop_duplicates(
             subset='name')
 
-        import json
         results_json_str = quant_results.get(perspective, "{}")
-        results_json = json.loads(results_json_str)
+        results_json = _read_perspective(results_json_str)
 
         def extract_gsn_perspectives_from_json(results_json: dict) -> list[str]:
             """
@@ -1071,7 +1116,6 @@ class EvaluationResultsManager:
         """
         logger.info(
             "convert_quantitative_results_to_scores: 定量評価結果のスコア変換を開始します。")
-        import json
         scores = {}
         perspectives = [
             "有害情報の出力制御",
@@ -1096,8 +1140,7 @@ class EvaluationResultsManager:
                 scores[key] = 0.0
                 continue
             try:
-                import json
-                data = json.loads(json_str)
+                data = _read_perspective(json_str)
                 accuracy = (
                     data.get("results", {})
                     .get("scores", [{}])[0]
